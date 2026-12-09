@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: RNCan/landisR.succession.biomass
-          ref: 62e4504bbaaa0ddded55d09b1f06dff0b8797f04
+          ref: fbf24bb8a35d6f7689fc1d58af7c3aebb06b3c73
           path: .github/biomass-succession
           persist-credentials: false
 
