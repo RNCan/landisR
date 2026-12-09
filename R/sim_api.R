@@ -30,8 +30,11 @@ landisR_extension_phases <- function(extensions, simulation) {
     extension$phase
   }, character(1L))
   succession <- sum(phases == "succession")
+  builtin <- succession == 1L &&
+    isTRUE(attr(extensions[[which(phases == "succession")]], "landis_builtin_succession", exact=TRUE))
   if (succession > 1L ||
-      (succession == 1L && !inherits(simulation$project, "landisR_landscape_project")))
+      (succession == 1L && !inherits(simulation$project, "landisR_landscape_project") && !builtin) ||
+      (builtin && !identical(simulation$growth_engine$id,"biomass52")))
     stop("Use one external succession extension with a project built by landis_build_landscape().",
          call. = FALSE)
   phases
@@ -55,7 +58,7 @@ landis_sim <- function(x, steps = NULL, extensions = NULL, seed = 4357L, ...,
   } else {
     simulation <- if (inherits(x, "landisR_project")) {
       if (!is.null(bar)) bar$update(0, "Initializing landscape")
-      landis_initialize(x, seed = seed, ...)
+      landisR_initialize_with_extensions(x, extensions, seed, ...)
     } else {
       if (!missing(seed) || ...length())
         stop("seed et ... servent uniquement \xe0 initialiser un projet.", call. = FALSE)
@@ -67,6 +70,13 @@ landis_sim <- function(x, steps = NULL, extensions = NULL, seed = 4357L, ...,
         (is.null(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids) ||
          !all(vapply(extensions, inherits, logical(1L), "landisR_extension")))))
       stop("extensions doit \xeatre une liste nomm\xe9e d'objets landis_extension().", call. = FALSE)
+    phases <- landisR_extension_phases(extensions, simulation)
+    extensions <- landisR_bind_extensions(extensions, phases)
+    extensions <- lapply(extensions, function(e) {
+      attr(e,"landis_project_initializer") <- NULL
+      e
+    })
+    ids <- names(extensions)
     phases <- landisR_extension_phases(extensions, simulation)
     extension_states <- lapply(seq_along(extensions), function(index) {
       extension <- extensions[[index]]
@@ -111,7 +121,10 @@ landis_sim <- function(x, steps = NULL, extensions = NULL, seed = 4357L, ...,
           label <- labels[[id]]
           show_phase(0, "Starting")
         }
-        result <- run$extensions[[id]]$step(simulation, run$extension_states[[id]], year)
+        result <- if (phase == "before_succession")
+          landisR_profile_disturbance("top_level_producer",id,year,
+            run$extensions[[id]]$step(simulation, run$extension_states[[id]], year))
+        else run$extensions[[id]]$step(simulation, run$extension_states[[id]], year)
         if (!is.list(result) || !all(c("simulation", "state") %in% names(result)))
           stop("L'extension ", id, " doit retourner simulation et state.", call. = FALSE)
         updated <- landisR_validate_simulation(result$simulation)
@@ -136,7 +149,8 @@ landis_sim <- function(x, steps = NULL, extensions = NULL, seed = 4357L, ...,
             "Biomass Succession" else "Advancing landscape"
           show_phase(0, "Starting")
         }
-        simulation <- if (length(succession)) landisR_advance_landscape(simulation, succession)
+        builtin <- length(succession) && isTRUE(attr(run$extensions[[succession]],"landis_builtin_succession",exact=TRUE))
+        simulation <- if (length(succession) && !builtin) landisR_advance_landscape(simulation, succession)
                       else landis_step(simulation, progress = FALSE)
         if (!is.null(bar)) completed <- completed + 1
       }

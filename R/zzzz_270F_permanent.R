@@ -27,15 +27,34 @@ landisR_state_list <- function(simulation) {
 landis_state <- function(simulation,representation=c('compact','cohorts','biomass'),
                          cells=NULL,year=NULL) {
   selected <- match.arg(representation)
-  if (!identical(selected,'cohorts') || !is.null(cells) || !is.null(year) ||
+  if (!identical(selected,'cohorts') || !is.null(year) ||
       !inherits(simulation,'landisR_simulation')) {
     return(.landisR_legacy_state_270F(simulation,representation=representation,
                                      cells=cells,year=year))
   }
   ids <- as.integer(simulation$ctx$ids)
+  cell_state <- as.integer(simulation$cell_state)
+  if (!is.null(cells)) {
+    simulation <- landisR_validate_simulation(simulation)
+    selected_ids <- unique(as.integer(cells))
+    if (anyNA(selected_ids) || any(!selected_ids %in% ids))
+      landisR_stop('cells contient une cellule absente ou inactive.')
+    if (length(selected_ids)>100000L)
+      warning('Expansion de plus de 100 000 cellules en cohortes. Cette representation peut etre volumineuse.',call.=FALSE)
+    cell_state <- cell_state[match(selected_ids,ids)]
+    ids <- selected_ids
+  }
   tab <- simulation$project$canonical$landscape$cells
   states <- landisR_state_list(simulation)
-  expanded <- basefire_expand_cohorts_251(states,as.integer(simulation$cell_state),ids,
+  if (!is.null(cells)) {
+    # Pass only referenced state tables to the existing native expansion.
+    selected_states <- unique(cell_state)
+    if (anyNA(selected_states) || any(selected_states<1L | selected_states>length(states)))
+      stop("Invalid selected cell_state index.")
+    states <- states[selected_states]
+    cell_state <- match(cell_state,selected_states)
+  }
+  expanded <- basefire_expand_cohorts_251(states,cell_state,ids,
     as.integer(tab$row[ids]),as.integer(tab$col[ids]),as.character(tab$ecoregion[ids]))
   out <- data.frame(cell_id=as.integer(expanded$cell_id),
     row=as.integer(expanded$row),col=as.integer(expanded$col),

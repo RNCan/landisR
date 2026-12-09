@@ -3267,7 +3267,7 @@ landisR_state_key <- function(
   simulation
 }
 
-landis_apply <- function(
+.landisR_apply_simulation <- function(
     simulation,
     update) {
 

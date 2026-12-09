@@ -1,3 +1,8 @@
+# Eligibility only; the historical queue keeps zero-probability flags.
+.landisR_sprout_eligible <- function(age, mode, minimum, maximum, fire) {
+  (!fire | mode == "resprout") & age >= minimum & age <= maximum
+}
+
 landis_deferred_regeneration <- function(simulation) {
   identical(simulation$regeneration_mode, "landis_v7")
 }
@@ -19,8 +24,12 @@ landisR_queue_regeneration <- function(simulation, cells, index, age, source) {
   traits <- simulation$ctx$config$species
   mode <- traits$post_fire_regeneration[index]
   serotiny <- source == "fire" & mode == "serotiny" & age >= traits$maturity[index]
-  resprout <- (source == "other" | mode == "resprout") &
-              age >= traits$min_sprout_age[index] & age <= traits$max_sprout_age[index]
+  if(source=="fire" && "serotiny_type"%in%names(traits)) {
+    modern <- traits$serotiny_type[index]=="strict" | traits$serotiny_dispersal[index]=="kernel"
+    serotiny <- serotiny & !modern & traits$serotiny_type[index]!="none"
+  }
+  resprout <- .landisR_sprout_eligible(age, mode, traits$min_sprout_age[index],
+                                      traits$max_sprout_age[index], source == "fire")
   keep <- serotiny | resprout
   if (any(keep)) {
     queue <- data.frame(cell_id = as.integer(cells[keep]), species = as.integer(index[keep]),

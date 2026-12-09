@@ -378,7 +378,7 @@ landisR_validate_canonical <- function(
   }
 
   canonical$species <-
-    landisR_biomass_backend()$normalize_fire_traits(
+    landis_normalize_serotiny_traits(
       canonical$species
     )
 

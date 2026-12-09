@@ -54,6 +54,12 @@ landis_fire <- function(simulation,
   if (defer) {
     before_states <- simulation$states
     before_cells <- simulation$cell_state
+    traits <- landis_normalize_serotiny_traits(simulation$ctx$config$species)
+    modern <- traits[traits$serotiny_type=="strict"|traits$serotiny_dispersal=="kernel",,drop=FALSE]
+    if(NROW(modern)) {
+      sources <- landis_serotiny_sources(simulation,if(is.null(severity)) cells else cells[severity>0],modern)
+      if(NROW(sources)) simulation$pending_serotiny_sources <- unique(rbind(simulation$pending_serotiny_sources,sources))
+    }
   }
   hooks <- if (!defer && identical(simulation$growth_engine$id, "biomass52"))
     landisR_biomass_backend()$fire
