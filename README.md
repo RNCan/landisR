@@ -1,5 +1,7 @@
 # landisR
 
+[![R-CMD-check](https://github.com/RNCan/landisR/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/RNCan/landisR/actions/workflows/R-CMD-check.yaml)
+
 The core manages the landscape grid, shared CSR cohort state, simulation
 clock, extensions, and persistence. A standalone core can build and
 advance a landscape created with `landis_build_landscape()` or imported

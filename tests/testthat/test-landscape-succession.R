@@ -48,7 +48,7 @@ test_that("external succession runs after disturbances and before the clock and 
   expect_identical(complete$events$succession, list(`10` = 1L, `20` = 2L))
   expect_identical(complete$events$output[["20"]]$biomass, 12)
   expect_error(landis_sim(project, extensions = list(one = succession, two = succession)),
-               "one external succession extension")
+               "Only one succession model may be selected")
   invalid <- landis_extension(function(simulation, state, year) {
     list(simulation = landis_step(simulation), state = state)
   }, type = "succession")
