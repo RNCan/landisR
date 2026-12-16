@@ -1336,7 +1336,7 @@ landisR_plot_matrix_base <- function(
 #' reshape `landis_state()` outputs. For a `landisR_run`, biomass maps are read
 #' from saved snapshots. Age-filtered cohort maps use checkpoints.
 #'
-#' @param x A landisR_run, landisR_simulation, landisR_project, or spatial
+#' @param x A landisR_coupled_run, landisR_run, landisR_simulation, landisR_project, or spatial
 #'   data.frame containing row and col.
 #' @param year Saved year to map. NULL uses the latest compatible saved state
 #'   for a landisR_run and the current year for a landisR_simulation.
@@ -1359,6 +1359,9 @@ landisR_plot_matrix_base <- function(
 #' @param col Optional color vector.
 #' @param axes Logical passed to the plotting backend.
 #' @param ... Additional arguments passed to terra::plot() or graphics::image().
+#' @param extension Optional exact extension name in a coupled run.
+#' @param agent Optional BDA agent name; required for multiple agents.
+#' @param prescription Optional Harvest prescription filter.
 #'
 #' @return Invisibly returns the requested object when plot=TRUE, otherwise
 #'   returns it visibly. SpatRaster output currently uses relative grid
@@ -1390,7 +1393,10 @@ landis_map <- function(
     main = NULL,
     col = NULL,
     axes = FALSE,
-    ...) {
+    ...,
+    extension = NULL,
+    agent = NULL,
+    prescription = NULL) {
 
   output <-
     match.arg(
@@ -1435,6 +1441,16 @@ landis_map <- function(
     )
   }
 
+  if (!is.null(extension)) {
+    prepared <- .landisR_map_extension_values(x, year, variable, species, age,
+      cells, extension, agent, prescription)
+  } else {
+    if (!is.null(agent) || !is.null(prescription))
+      landisR_stop("agent and prescription require a named extension.")
+    if (inherits(x, "landisR_coupled_run")) {
+      year <- .landisR_map_run_year(x, year, current_only = TRUE)
+      x <- x$simulation
+    }
   if (!is.null(
         age
       )) {
@@ -1541,6 +1557,8 @@ landis_map <- function(
       "ou un data.frame spatial."
     )
   }
+
+  } # shared-state dispatch
 
   data <-
     prepared$data
@@ -1750,6 +1768,8 @@ landis_map <- function(
     "landisR_cell_length"
   ) <-
     grid$cell_length
+
+  if (!is.null(extension)) attr(result, "landisR_map_extension") <- extension
 
   if (isTRUE(
         plot
